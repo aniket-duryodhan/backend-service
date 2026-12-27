@@ -9,3 +9,14 @@ services:
       - "5433:5432"
     volumes:
       - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+  app:
+    build: .
+    depends_on:
+      - db
+    restart: on-failure
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      API_KEY: ${API_KEY:?choose a key, for example API_KEY=local docker compose up --build}
+    ports:
+      - "8080:8080"
