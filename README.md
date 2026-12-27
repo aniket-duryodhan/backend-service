@@ -45,6 +45,8 @@ Send the key as `X-Api-Key`. The key decides the tenant. Member IDs and names go
 | `POST /v1/compliance-reviews` | Lift a do-not-contact or deceased flag, with reviewer and reason (admin) |
 | `PUT /v1/panel-cover` `{"care_manager","cover_by":[]}` | Split a panel while someone is on leave (admin) |
 | `GET /v1/dead-letters`, `POST /v1/dead-letters/{id}/replay` | Rejected rows (admin) |
+| `POST /v1/exports/sms` `{"requested_by","dry_run","format"}` | SMS file for the outreach vendor (admin or vendor key) |
+| `POST /v1/exports/sms/match` `{"ref"}`, `GET /v1/exports/sms/runs` | Turn a vendor reference into a member ID; who ran each export (admin) |
 | `POST /v1/members/audit`, `GET /v1/status` | Merge history, counts and runs (admin) |
 | `GET /actuator/health/liveness`, `/actuator/health/readiness`, `/metrics` | Operations, no key |
 
@@ -70,6 +72,18 @@ Send the key as `X-Api-Key`. The key decides the tenant. Member IDs and names go
 - **Spring Boot and Java 17:** well-known tools with little to assemble.
 - **Postgres:** unique keys give idempotency and one transaction covers a whole file. The worklist is a single partial index.
 - **API keys:** hashed in memory, one tenant each, admin or reader role. Real users would need single sign-on.
+
+## SMS export
+
+`POST /v1/exports/sms` returns `ref` and `phone` for each member who may be texted, and nothing else. `"format": "csv"` returns a file. `"dry_run": true` returns counts only.
+
+- **Who is in:** members with an open gap, a usable number and `sms: true`. A missing SMS preference counts as no.
+- **Who is never in:** anyone who opted out or died, and any number that also belongs to such a member. 28 numbers in the exports are shared, so checking members alone would still text some opted-out people.
+- **Reference:** a random ID that stays the same for a member. The vendor never sees our member ID; `/match` turns a reference back into one.
+- **Running it again:** each run is a full replacement built from current records, under the same lock as ingest. `withdrawn` lists every reference sent before that may not be texted now. The vendor must replace its old file and stop texting withdrawn references. The CSV has no withdrawn list.
+- **Audit:** each run stores who asked, when, how many rows, and why others were left out.
+- **Vendor access:** `VENDOR_KEYS=marigold-valley:some-key` gives a key that opens only this call.
+- **Roll back:** set `SMS_EXPORT_ENABLED=false`. The two new tables can stay; nothing else uses them.
 
 ## Assumptions
 
@@ -99,7 +113,7 @@ There were no duplicate members, conflicting updates or deceased members in thes
 
 ## Tests
 
-22 tests cover merge order (including 50 shuffles), repeat loads, stickiness and review, priority order, tenant separation, replay, and logs without member details. The API tests run on a real Postgres.
+28 tests cover merge order (including 50 shuffles), repeat loads, stickiness and review, priority order, tenant separation, replay, the SMS export, and logs without member details. The API tests run on a real Postgres.
 
 With 1 million invented members on a development machine and 5 parallel callers, p95 was 7 ms for lookup, 10 ms for search and 8 ms for the worklist. That is not a measurement of the free live host.
 
@@ -108,6 +122,7 @@ With 1 million invented members on a development machine and 5 parallel callers,
 - Polling the source API every 15 minutes, with its rate limit. Files are pushed in instead.
 - Checking that all pages of an export arrived.
 - User sign-in, and encryption of name and phone columns.
+- Sending the SMS file to the vendor, encrypting it, and streaming very large ones.
 - Compliance alerts and a schedule for deleting old events.
 - Tests at 5 million members and on the live host.
 - Yuki's compliance review, which must happen before go-live.

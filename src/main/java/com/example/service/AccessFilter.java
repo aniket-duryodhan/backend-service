@@ -25,6 +25,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class AccessFilter extends OncePerRequestFilter {
 
     static final String TENANT = "tenant";
+    static final String ROLE = "role";
     private static final String ADMIN = "admin";
     private static final Logger log = LoggerFactory.getLogger(AccessFilter.class);
 
@@ -35,11 +36,12 @@ public class AccessFilter extends OncePerRequestFilter {
 
     public AccessFilter(@Value("${app.tenant}") String tenant, @Value("${app.api-key}") String key,
             @Value("${app.api-keys}") String keys, @Value("${app.reader-keys}") String readers,
-            @Value("${app.demo-key}") String demoKey) {
+            @Value("${app.demo-key}") String demoKey, @Value("${app.vendor-keys}") String vendors) {
         if (!key.isBlank()) callers.put(IngestService.sha256(key.trim()), new Caller(tenant, ADMIN));
         if (!demoKey.isBlank()) callers.put(IngestService.sha256(demoKey.trim()), new Caller("demo", ADMIN));
         add(keys, ADMIN);
         add(readers, "reader");
+        add(vendors, "vendor");
         if (callers.isEmpty()) log.warn("no_api_keys_configured");
     }
 
@@ -68,8 +70,9 @@ public class AccessFilter extends OncePerRequestFilter {
                 Caller caller = caller(req);
                 if (caller == null) { deny(res, 401, "API_KEY_REQUIRED"); return; }
                 MDC.put("tenant", caller.tenant());
-                if (!ADMIN.equals(caller.role()) && !readerMay(path)) { deny(res, 403, "ADMIN_KEY_REQUIRED"); return; }
+                if (!may(caller.role(), req.getMethod(), path)) { deny(res, 403, "ADMIN_KEY_REQUIRED"); return; }
                 req.setAttribute(TENANT, caller.tenant());
+                req.setAttribute(ROLE, caller.role());
             }
             chain.doFilter(req, res);
         } finally {
@@ -89,6 +92,15 @@ public class AccessFilter extends OncePerRequestFilter {
         String auth = req.getHeader("Authorization");
         if (key == null && auth != null && auth.startsWith("Bearer ")) key = auth.substring(7);
         return key == null ? null : callers.get(IngestService.sha256(key.trim()));
+    }
+
+    private static boolean may(String role, String method, String path) {
+        return switch (role) {
+            case ADMIN -> true;
+            case "reader" -> readerMay(path);
+            case "vendor" -> method.equals("POST") && path.equals("/v1/exports/sms");
+            default -> false;
+        };
     }
 
     private static boolean readerMay(String path) {
