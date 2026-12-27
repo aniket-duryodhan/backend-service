@@ -54,7 +54,7 @@ class SmsExportTest {
     }
 
     static String member(int n, String at) {
-        return "{'member_id':'SYN-" + n + "','first_name':'Zelda','last_name':'Quillfeather','phone':'(816) 555-010" + n + "','care_manager':'Cm A',"
+        return "{'member_id':'SYN-" + n + "','first_name':'Zelda','last_name':'Quillfeather','preferred_language':'es','phone':'(816) 555-010" + n + "','care_manager':'Cm A',"
                 + "'risk_level':'High','open_gaps':['CBP'],'last_contact_at':'" + at + "','contact_prefs':{'phone':true,'sms':true,'do_not_contact':false},"
                 + "'enrollment_status':'active'}";
     }
@@ -83,19 +83,20 @@ class SmsExportTest {
                 member(9).replace("['CBP']", "[]"));
         var e = export(RUN);
         assertThat(phones(e)).containsExactly("+18165550101");
+        assertThat(e.get("golden_records").intValue()).isEqualTo(9); // included plus excluded accounts for everyone
         assertThat(e.get("excluded").toString()).isEqualTo("{\"CONSENT_UNKNOWN\":1,\"DECEASED\":1,\"DO_NOT_CONTACT\":1,\"NO_OPEN_GAPS\":1,"
                 + "\"NUMBER_SHARED_WITH_BLOCKED_MEMBER\":1,\"PHONE_UNUSABLE\":1,\"SMS_CONSENT_UNKNOWN\":1,\"SMS_OPT_OUT\":1}");
     }
 
     @Test
-    void theFileHoldsAReferenceAndAPhoneAndNothingElse() throws Exception {
+    void theFileHoldsAReferenceAPhoneAndALanguageAndNothingElse() throws Exception {
         ingest(member(1));
         var e = export(RUN);
-        assertThat(e.get("rows").get(0).propertyNames()).containsExactlyInAnyOrder("ref", "phone");
+        assertThat(e.get("rows").get(0).propertyNames()).containsExactlyInAnyOrder("ref", "phone", "language");
         assertThat(e.toString()).doesNotContain("SYN-1", "Quill", "CBP");
         String ref = e.get("rows").get(0).get("ref").stringValue();
         assertThat(send(post("/v1/exports/sms"), "admin-key-1", "{'requested_by':'test','format':'csv'}").getContentAsString())
-                .isEqualTo("ref,phone\n" + ref + ",+18165550101\n");
+                .isEqualTo("ref,phone,language\n" + ref + ",+18165550101,es\n");
         assertThat(send(post("/v1/exports/sms/match"), "admin-key-1", "{'ref':'" + ref + "'}").getContentAsString()).contains("SYN-1");
         assertThat(send(post("/v1/exports/sms/match"), "admin-key-2", "{'ref':'" + ref + "'}").getStatus()).isEqualTo(404);
     }

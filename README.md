@@ -75,12 +75,14 @@ Send the key as `X-Api-Key`. The key decides the tenant. Member IDs and names go
 
 ## SMS export
 
-`POST /v1/exports/sms` returns `ref` and `phone` for each member who may be texted, and nothing else. `"format": "csv"` returns a file. `"dry_run": true` returns counts only.
+`POST /v1/exports/sms` returns `ref`, `phone` and `language` for each member who may be texted, and nothing else. `"format": "csv"` returns a file. `"dry_run": true` returns counts only.
 
-- **Who is in:** members with an open gap, a usable number and `sms: true`. A missing SMS preference counts as no.
-- **Who is never in:** anyone who opted out or died, and any number that also belongs to such a member. 28 numbers in the exports are shared, so checking members alone would still text some opted-out people.
+- **Who is in:** members with an open gap, a usable number and `sms: true`. A missing SMS preference counts as no: Andre said it is not an opt-out and left this choice to us. No member in the current exports has one missing.
+- **Who is never in:** anyone who opted out or died, and any number that also belongs to such a member. 28 numbers in the exports are shared, so checking members alone would still text some opted-out people. Each run reports how many were dropped for this.
+- **Fields:** Yuki in compliance signed off phone, an opaque reference and preferred language, as relayed by Andre. Language lets the vendor text in Spanish.
 - **Reference:** a random ID that stays the same for a member. The vendor never sees our member ID; `/match` turns a reference back into one.
 - **Running it again:** each run is a full replacement built from current records, under the same lock as ingest. `withdrawn` lists every reference sent before that may not be texted now. The vendor must replace its old file and stop texting withdrawn references. The CSV has no withdrawn list.
+- **Totals:** members who said no to SMS are counted apart from opt-outs and deaths. Rows plus all excluded counts equal `golden_records`.
 - **Audit:** each run stores who asked, when, how many rows, and why others were left out.
 - **Vendor access:** `VENDOR_KEYS=marigold-valley:some-key` gives a key that opens only this call.
 - **Roll back:** set `SMS_EXPORT_ENABLED=false`. The two new tables can stay; nothing else uses them.
