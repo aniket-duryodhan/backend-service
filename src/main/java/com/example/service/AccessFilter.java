@@ -34,8 +34,10 @@ public class AccessFilter extends OncePerRequestFilter {
     private final Map<String, Caller> callers = new HashMap<>();
 
     public AccessFilter(@Value("${app.tenant}") String tenant, @Value("${app.api-key}") String key,
-            @Value("${app.api-keys}") String keys, @Value("${app.reader-keys}") String readers) {
+            @Value("${app.api-keys}") String keys, @Value("${app.reader-keys}") String readers,
+            @Value("${app.demo-key}") String demoKey) {
         if (!key.isBlank()) callers.put(IngestService.sha256(key.trim()), new Caller(tenant, ADMIN));
+        if (!demoKey.isBlank()) callers.put(IngestService.sha256(demoKey.trim()), new Caller("demo", ADMIN));
         add(keys, ADMIN);
         add(readers, "reader");
         if (callers.isEmpty()) log.warn("no_api_keys_configured");

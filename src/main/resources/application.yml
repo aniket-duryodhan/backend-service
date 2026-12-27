@@ -9,6 +9,7 @@ app:
   tenant: ${TENANT:marigold-valley}   # tenant that API_KEY belongs to
   api-key: ${API_KEY:}
   api-keys: ${API_KEYS:}              # more tenants, full access: tenant:key,tenant:key
+  demo-key: ${DEMO_KEY:demo-invented-data-only}   # public key for the tenant "demo"; set it empty to switch it off
   reader-keys: ${READER_KEYS:}        # lookup, search, worklist and outcomes only
   cooldown-days: ${COOLDOWN_DAYS:7}   # a member called this recently is left off the worklist
 spring:

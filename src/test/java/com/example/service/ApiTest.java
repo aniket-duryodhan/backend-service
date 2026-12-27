@@ -185,6 +185,7 @@ class ApiTest {
         post1("/v1/ingest/members", file(member("SYN-1", "'CBP'", "High", null, "")));
         assertThat(send(post("/v1/members/lookup"), "admin-key-2", "{'member_id':'SYN-1'}").status()).isEqualTo(404);
         assertThat(send(get("/v1/status"), "admin-key-2", null).body().get("totals").get("members").intValue()).isZero();
+        assertThat(send(post("/v1/members/lookup"), "demo-invented-data-only", "{'member_id':'SYN-1'}").status()).isEqualTo(404);
         assertThat(send(post("/v1/members/lookup"), null, "{'member_id':'SYN-1'}").status()).isEqualTo(401);
         assertThat(send(get("/v1/status"), "wrong", null).status()).isEqualTo(401);
         assertThat(send(get("/v1/status"), "reader-key-1", null).status()).isEqualTo(403);
@@ -199,6 +200,20 @@ class ApiTest {
         assertThat(broken.status()).isEqualTo(400);
         assertThat(broken.body().toString()).doesNotContain("Quill");
         assertThat(output.getAll()).contains("ingest_finished").doesNotContain("Quill", "Zelda", "SYN-77", "555-0101", "5550101");
+    }
+
+    @Test
+    void theSampleFilesLoadWithTheDemoKey() throws Exception {
+        String key = "demo-invented-data-only";
+        for (String f : List.of("members/members_1", "members/members_2", "claims/claims")) {
+            String[] p = f.split("/");
+            String body = java.nio.file.Files.readString(java.nio.file.Path.of("samples", p[1] + ".json"));
+            assertThat(send(post("/v1/ingest/" + p[0]), key, body).status()).isEqualTo(200);
+        }
+        var list = send(get("/v1/worklist").param("care_manager", "Demo A"), key, null).body().get("members");
+        assertThat(list.valueStream().map(m -> m.get("member_id").stringValue()).toList())
+                .containsExactly("DEMO-002", "DEMO-001", "DEMO-003", "DEMO-007");
+        assertThat(send(get("/v1/status"), key, null).body().get("totals").get("open_rejects").intValue()).isEqualTo(2);
     }
 
     @Test

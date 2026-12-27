@@ -15,6 +15,21 @@ docker compose up -d db && mvn test              # tests use database service_te
 
 Open `/admin.html`, enter the key, choose the export files and press **Load files**. Load them again and nothing changes.
 
+### Try the live service
+
+The key `demo-invented-data-only` opens a separate tenant that holds only the invented files in [`samples/`](samples). They include a time-zone conflict, a repeated row, an older opt-out, a death notice and two bad rows.
+
+```bash
+URL=https://backend-service-4v2y.onrender.com; KEY='X-Api-Key: demo-invented-data-only'; JSON='Content-Type: application/json'
+curl -H "$KEY" -H "$JSON" --data @samples/members_1.json $URL/v1/ingest/members
+curl -H "$KEY" -H "$JSON" --data @samples/members_2.json $URL/v1/ingest/members
+curl -H "$KEY" -H "$JSON" --data @samples/claims.json $URL/v1/ingest/claims
+curl -H "$KEY" "$URL/v1/worklist?care_manager=Demo%20A&limit=5"
+curl -H "$KEY" -H "$JSON" --data '{"member_id":"DEMO-004"}' $URL/v1/members/lookup   # blocked, phone withheld
+```
+
+The Marigold Valley data sits under a private key, which is shared with the reviewers and is not in this repository.
+
 ## API
 
 Send the key as `X-Api-Key`. The key decides the tenant. Member IDs and names go in request bodies, never in URLs.
@@ -84,7 +99,7 @@ There were no duplicate members, conflicting updates or deceased members in thes
 
 ## Tests
 
-21 tests cover merge order (including 50 shuffles), repeat loads, stickiness and review, priority order, tenant separation, replay, and logs without member details. The API tests run on a real Postgres.
+22 tests cover merge order (including 50 shuffles), repeat loads, stickiness and review, priority order, tenant separation, replay, and logs without member details. The API tests run on a real Postgres.
 
 With 1 million invented members on a development machine and 5 parallel callers, p95 was 7 ms for lookup, 10 ms for search and 8 ms for the worklist. That is not a measurement of the free live host.
 
@@ -96,3 +111,11 @@ With 1 million invented members on a development machine and 5 parallel callers,
 - Compliance alerts and a schedule for deleting old events.
 - Tests at 5 million members and on the live host.
 - Yuki's compliance review, which must happen before go-live.
+
+## AI use
+
+Claude (Opus 5.6, in Claude Code) profiled the data and wrote the code, tests, README and scaling note. It also proposed the call order, the 7-day gap between calls, and keeping wrong numbers off the list. Aniket accepted the proposals.
+
+**An AI error that was rejected:** Claude's first access check read the request path in a way that was empty in the test server, so requests skipped the API-key check. They failed with a 400 and returned no data. The API tests exposed it, and the check now reads the full path. Requests without a valid key are tested to return 401.
+
+**Done by Aniket personally:** chose the hosting setup and deployed it, created the API key, and downloaded and loaded the export files into the live service.

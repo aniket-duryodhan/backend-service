@@ -1,0 +1,73 @@
+{
+ "snapshot_date": "2026-12-14",
+ "data": [
+  {
+   "member_id": "DEMO-004",
+   "first_name": "Demo",
+   "last_name": "Member004",
+   "sex": "F",
+   "birth_year": 1960,
+   "preferred_language": "en",
+   "phone": "(816) 555-0104",
+   "care_manager": "Demo A",
+   "risk_level": "High",
+   "open_gaps": [
+    "GSD"
+   ],
+   "last_contact_at": "2026-11-20T10:00:00Z",
+   "last_contact_outcome": "voicemail",
+   "contact_prefs": {
+    "phone": true,
+    "sms": false,
+    "do_not_contact": false
+   },
+   "enrollment_status": "active"
+  },
+  {
+   "member_id": "DEMO-001",
+   "first_name": "Demo",
+   "last_name": "Member001",
+   "sex": "F",
+   "birth_year": 1960,
+   "preferred_language": "en",
+   "phone": "(816) 555-0101",
+   "care_manager": "Demo A",
+   "risk_level": "High",
+   "open_gaps": [
+    "CBP",
+    "GSD",
+    "COL-E"
+   ],
+   "last_contact_at": null,
+   "last_contact_outcome": null,
+   "contact_prefs": {
+    "phone": true,
+    "sms": false,
+    "do_not_contact": false
+   },
+   "enrollment_status": "active"
+  },
+  {
+   "member_id": "DEMO-006",
+   "first_name": "Demo",
+   "last_name": "Member006",
+   "sex": "F",
+   "birth_year": 1960,
+   "preferred_language": "en",
+   "phone": "(816) 555-0106",
+   "care_manager": "Demo A",
+   "risk_level": "High",
+   "open_gaps": [
+    "CBP"
+   ],
+   "last_contact_at": "2026-11-05T10:00:00Z",
+   "last_contact_outcome": "no_answer",
+   "contact_prefs": {
+    "phone": true,
+    "sms": false,
+    "do_not_contact": false
+   },
+   "enrollment_status": "active"
+  }
+ ]
+}
