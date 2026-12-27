@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingest status</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1c2430; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+  form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+  label { display: grid; gap: .25rem; } input, button { font: inherit; padding: .4rem .6rem; }
+  .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .35rem .75rem .35rem 0; border-bottom: 1px solid #d9dee5; white-space: nowrap; }
+  #message { min-height: 1.5rem; white-space: pre-line; }
+</style>
+</head>
+<body>
+<h1>Ingest status</h1>
+<p>Counts and codes only. No member details are shown here.</p>
+<form id="form">
+  <label>API key <input id="key" type="password" autocomplete="off" required></label>
+  <button type="submit">Show status</button>
+  <label>Export files (JSON) <input id="files" type="file" accept=".json,application/json" multiple></label>
+  <button type="button" id="load">Load files</button>
+</form>
+<p id="message" role="status"></p>
+<div id="out"></div>
+<script>
+const $ = id => document.getElementById(id);
+const say = text => { $('message').textContent = text; };
+
+async function call(path, options = {}) {
+  const res = await fetch(path, { ...options, headers: { 'X-Api-Key': $('key').value, 'Content-Type': 'application/json' } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status);
+  return body;
+}
+
+function table(title, rows) {
+  const h = document.createElement('h2');
+  h.textContent = title;
+  $('out').append(h);
+  if (!rows.length) { const p = document.createElement('p'); p.textContent = 'None.'; $('out').append(p); return; }
+  const wrap = document.createElement('div'); wrap.className = 'scroll';
+  const t = document.createElement('table');
+  const head = t.insertRow();
+  for (const k of Object.keys(rows[0])) { const th = document.createElement('th'); th.textContent = k.replaceAll('_', ' '); head.append(th); }
+  for (const r of rows) { const tr = t.insertRow(); for (const v of Object.values(r)) tr.insertCell().textContent = v ?? ''; }
+  wrap.append(t); $('out').append(wrap);
+}
+const pairs = o => Object.entries(o).map(([name, count]) => ({ name, count }));
+
+async function show() {
+  const s = await call('/v1/status');
+  $('out').replaceChildren();
+  const last = s.recent_runs[0];
+  table('Last run', last ? [{ finished: new Date(last.finished_at).toLocaleString(), source: last.source, status: last.status, rejected: last.rejected }] : []);
+  table('Totals', pairs(s.totals));
+  table('Why members are not callable', pairs(s.blocked_by_reason));
+  table('Data issues found', pairs(s.data_issues));
+  table('Open rejects', pairs(s.rejects_by_reason));
+  table('Recent runs', s.recent_runs.map(({ id, request_id, ...r }) => ({ ...r, finished_at: new Date(r.finished_at).toLocaleString() })));
+}
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  say('Loading…');
+  try { await show(); say(''); } catch (err) { say('Could not load: ' + err.message); }
+});
+
+$('load').addEventListener('click', async () => {
+  const lines = [];
+  if (!$('files').files.length) { say('Choose the export files first.'); return; }
+  for (const f of $('files').files) {
+    try {
+      const doc = JSON.parse(await f.text());
+      if (!Array.isArray(doc.data)) { lines.push(f.name + ': skipped, it has no data rows'); continue; }
+      const source = doc.data.some(r => r && 'service_date' in r) ? 'claims' : 'members';
+      const r = await call('/v1/ingest/' + source, { method: 'POST', body: JSON.stringify(doc) });
+      lines.push(`${f.name}: ${r.accepted} new, ${r.duplicates} already stored, ${r.rejected} rejected, ${r.members_changed} members changed`);
+    } catch (err) { lines.push(f.name + ': failed, ' + err.message); }
+    say(lines.join('\n'));
+  }
+  try { await show(); } catch (err) { say(lines.join('\n') + '\nCould not refresh: ' + err.message); }
+});
+</script>
+</body>
+</html>

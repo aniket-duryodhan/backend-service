@@ -1,17 +1,35 @@
 server:
   port: ${PORT:8080}
+  error:
+    include-message: never
+  servlet:
+    encoding:
+      force: true
+app:
+  tenant: ${TENANT:marigold-valley}   # tenant that API_KEY belongs to
+  api-key: ${API_KEY:}
+  api-keys: ${API_KEYS:}              # more tenants, full access: tenant:key,tenant:key
+  reader-keys: ${READER_KEYS:}        # lookup, search, worklist and outcomes only
+  cooldown-days: ${COOLDOWN_DAYS:7}   # a member called this recently is left off the worklist
 spring:
+  jackson:
+    property-naming-strategy: SNAKE_CASE
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:service}
     username: ${DB_USER:service}
     password: ${DB_PASSWORD:service}
     hikari:
-      maximum-pool-size: 5
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      connection-timeout: 5000
+logging:
+  structured:
+    format:
+      console: logstash
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health
   endpoint:
     health:
       probes:
