@@ -118,4 +118,4 @@ Claude (Opus 5.6, in Claude Code) profiled the data and wrote the code, tests, R
 
 **An AI error that was rejected:** Claude's first access check read the request path in a way that was empty in the test server, so requests skipped the API-key check. They failed with a 400 and returned no data. The API tests exposed it, and the check now reads the full path. Requests without a valid key are tested to return 401.
 
-**Done by Aniket personally:** chose the hosting setup and deployed it, created the API key, and downloaded and loaded the export files into the live service.
+**Done by Aniket personally:** entered the database password and started the first deployment, created the service's API key, agreed the call order, and downloaded the export files.
